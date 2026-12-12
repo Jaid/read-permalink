@@ -1,12 +1,13 @@
 import CompressionEngine from './CompressionEngine.ts'
 
 export default abstract class DecompressionStreamEngine extends CompressionEngine {
-  abstract readonly format: ConstructorParameters<typeof DecompressionStream>[0]
+  abstract readonly format: 'brotli' | 'gzip' | 'zstd'
 
   override async decodeAsync(input: Uint8Array, maxOutputLength?: number) {
     let decoder: DecompressionStream
     try {
-      decoder = new DecompressionStream(this.format)
+      // eslint-disable-next-line typescript/no-unnecessary-type-assertion -- DOM-only consumers have narrower format types than Bun. Probe the actual constructor.
+      decoder = new DecompressionStream(this.format as ConstructorParameters<typeof DecompressionStream>[0])
     } catch {
       return this.decode(input, maxOutputLength)
     }
