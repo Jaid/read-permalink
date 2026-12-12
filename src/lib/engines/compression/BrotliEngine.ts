@@ -6,7 +6,7 @@ export default class BrotliEngine extends DecompressionStreamEngine {
   readonly aliases = new Set(['b', 'br', 'brotli'])
   readonly format = 'brotli'
 
-  decode(input: Uint8Array) {
-    return decodeBrotli(input)
+  decode(input: Uint8Array, maxOutputLength?: number) {
+    return decodeBrotli(input, {maxOutputLength})
   }
 }

@@ -1,4 +1,5 @@
 import {expect, test} from 'bun:test'
+import assert from 'node:assert/strict'
 import {Buffer} from 'node:buffer'
 import {brotliCompressSync, gzipSync} from 'node:zlib'
 
@@ -230,6 +231,50 @@ test('explicit async mode falls back to synchronous decoders when native decompr
       delete (globalThis as {DecompressionStream?: unknown}).DecompressionStream
     }
   }
+})
+test('bounds each packed value by decompressed bytes in both modes', async () => {
+  const value = {text: '🧪'.repeat(20_000)}
+  const bytes = Buffer.from(JSON.stringify(value))
+  const limit = {maxOutputLength: bytes.length - 1}
+  for (const [descriptor, data] of Object.entries({
+    u: bytes,
+    gz: gzipSync(bytes),
+    br: brotliCompressSync(bytes),
+    zstd: Bun.zstdCompressSync(bytes),
+  })) {
+    const packed = `j;${descriptor};base64=${encodeBytes(data)}`
+    const query = `?data=${packed}`
+    const fragment = `#data:${packed}`
+    expect(readPermalink(query, {maxOutputLength: bytes.length})).toEqual(value)
+    expect(await readPermalink(fragment, {
+      sync: false,
+      maxOutputLength: bytes.length,
+    })).toEqual(value)
+    expect(() => readPermalink(query, limit)).toThrow()
+    await assert.rejects(readPermalink(fragment, {
+      ...limit,
+      sync: false,
+    }))
+    const state = readPermalink('', {
+      ...limit,
+      format: 'state',
+    })
+    expect(() => state.applyFragment(fragment)).toThrow()
+    await assert.rejects(state.applyQueryAsync(query))
+    expect(state.value).toEqual({})
+  }
+})
+test('rejects malformed UTF-8 instead of substituting characters in JSON strings', () => {
+  const bytes = Buffer.concat([Buffer.from('{"key":"'), Buffer.from([255]), Buffer.from('"}')])
+  expect(() => readPermalink(`#data:j=${encodeBytes(bytes)}`)).toThrow()
+})
+test('rejects invalid limits and inconsistent gzip lengths', () => {
+  for (const maxOutputLength of [-1, 0.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+    expect(() => readPermalink('', {maxOutputLength})).toThrow(RangeError)
+  }
+  const data = gzipSync('{}  ')
+  data.writeUInt32LE(2, data.length - 4)
+  expect(() => readPermalink(`#data:j;gz;base64=${encodeBytes(data)}`, {maxOutputLength: 2})).toThrow('gzip output length')
 })
 test('preserves literal plus signs in standard Base64 data', () => {
   const payload = encode({value: '¾'}, 'base64')

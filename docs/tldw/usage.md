@@ -38,6 +38,8 @@ Disabling query packed-state decoding does not disable ordinary query parameters
 - `true` or omitted → synchronous JavaScript decompression and a direct result
 - `false` → asynchronous native-first decompression and a `Promise`
 
+`maxOutputLength` optionally limits the decompressed bytes of each packed query or fragment value before deserialization. Pass a nonnegative safe integer. This also applies to uncompressed payloads and to later reads on a returned `State`. It does not bound the URL length or the sum of multiple values.
+
 `format` is either `plain` or `state` and defaults to `plain`:
 
 - `plain` → return the decoded object directly

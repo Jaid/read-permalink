@@ -1,6 +1,6 @@
 import SerializationEngine from './base/SerializationEngine.ts'
 
-const textDecoder = new TextDecoder
+const textDecoder = new TextDecoder('utf-8', {fatal: true})
 
 export default class JsonEngine extends SerializationEngine {
   readonly aliases = new Set([

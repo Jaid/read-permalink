@@ -15,6 +15,8 @@ type Input = URL | string
 type ResultFormat = 'plain' | 'state'
 type ReadPermalinkBaseOptions = {
   fragment?: StateSourceOption
+  /** Maximum decompressed bytes per packed value, before deserialization. */
+  maxOutputLength?: number
   query?: StateSourceOption
 }
 type ReadPermalinkCallOptions<
@@ -83,7 +85,7 @@ function readPermalink<
   options?: ReadPermalinkCallOptions<SchemaGeneric, SyncGeneric, FormatGeneric>,
 ): ReadPermalinkResult<SchemaGeneric, SyncGeneric, FormatGeneric> {
   const resolvedInput = resolveInput(input)
-  const state = new State<SchemaGeneric>(resolvedInput.literal, options?.schema)
+  const state = new State<SchemaGeneric>(resolvedInput.literal, options?.schema, options?.maxOutputLength)
   if (options?.sync !== false) {
     state.applyQuery(resolvedInput.url.search, options?.query ?? true)
     state.applyFragment(resolvedInput.url.hash, options?.fragment ?? true)

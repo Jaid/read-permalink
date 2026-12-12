@@ -42,16 +42,16 @@ const getPermalinkState = (decoded: unknown) => {
   }
   return decoded as PermalinkState
 }
-const decodeData = (value: string) => {
+const decodeData = (value: string, maxOutputLength?: number) => {
   const {engines, payload} = getDataInput(value)
   const encoded = engines.encoding.decode(payload)
-  const decompressed = engines.compression.decode(encoded)
+  const decompressed = engines.compression.decode(encoded, maxOutputLength)
   return getPermalinkState(engines.serialization.decode(decompressed))
 }
-const decodeDataAsync = async (value: string) => {
+const decodeDataAsync = async (value: string, maxOutputLength?: number) => {
   const {engines, payload} = getDataInput(value)
   const encoded = engines.encoding.decode(payload)
-  const decompressed = await engines.compression.decodeAsync(encoded)
+  const decompressed = await engines.compression.decodeAsync(encoded, maxOutputLength)
   return getPermalinkState(engines.serialization.decode(decompressed))
 }
 const getSourceKey = (option: StateSourceOption) => {
@@ -84,11 +84,16 @@ export default class State<SchemaGeneric extends StateSchemaInput | undefined = 
   private consumedFragment = false
   private consumedQuery = false
   private readonly input: string
+  private readonly maxOutputLength?: number
   private processed: StateValue<SchemaGeneric> | undefined
   private readonly raw: PermalinkState = {}
   private readonly schema: OptisSchema | undefined
 
-  constructor(input = '', schema?: SchemaGeneric) {
+  constructor(input = '', schema?: SchemaGeneric, maxOutputLength?: number) {
+    if (maxOutputLength !== undefined && (!Number.isSafeInteger(maxOutputLength) || maxOutputLength < 0)) {
+      throw new RangeError('maxOutputLength must be a nonnegative safe integer.')
+    }
+    this.maxOutputLength = maxOutputLength
     this.input = input
     this.schema = resolveSchema(schema)
   }
@@ -116,7 +121,7 @@ export default class State<SchemaGeneric extends StateSchemaInput | undefined = 
     const fragment = hash.startsWith('#') ? hash.slice(1) : hash
     const prefix = `${key}:`
     if (fragment.startsWith(prefix)) {
-      this.apply(decodeData(decodeComponent(fragment.slice(prefix.length))))
+      this.apply(decodeData(decodeComponent(fragment.slice(prefix.length)), this.maxOutputLength))
       this.consumedFragment = true
     }
     return this
@@ -130,7 +135,7 @@ export default class State<SchemaGeneric extends StateSchemaInput | undefined = 
     const fragment = hash.startsWith('#') ? hash.slice(1) : hash
     const prefix = `${key}:`
     if (fragment.startsWith(prefix)) {
-      this.apply(await decodeDataAsync(decodeComponent(fragment.slice(prefix.length))))
+      this.apply(await decodeDataAsync(decodeComponent(fragment.slice(prefix.length)), this.maxOutputLength))
       this.consumedFragment = true
     }
     return this
@@ -150,7 +155,7 @@ export default class State<SchemaGeneric extends StateSchemaInput | undefined = 
       const [rawKey, rawValue = ''] = splitOnce(entry, '=')
       const key = decodeComponent(rawKey, true)
       if (packedKey !== false && key === packedKey) {
-        this.apply(decodeData(decodeComponent(rawValue)))
+        this.apply(decodeData(decodeComponent(rawValue), this.maxOutputLength))
       } else {
         this.set(key, decodeComponent(rawValue, true))
       }
@@ -174,7 +179,7 @@ export default class State<SchemaGeneric extends StateSchemaInput | undefined = 
       const [rawKey, rawValue = ''] = splitOnce(entry, '=')
       const key = decodeComponent(rawKey, true)
       if (packedKey !== false && key === packedKey) {
-        this.apply(await decodeDataAsync(decodeComponent(rawValue)))
+        this.apply(await decodeDataAsync(decodeComponent(rawValue), this.maxOutputLength))
       } else {
         this.set(key, decodeComponent(rawValue, true))
       }
